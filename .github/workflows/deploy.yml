@@ -1,0 +1,19 @@
+name: Deploy to Tron Nile
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v3
+      - uses: actions/setup-node@v3
+        with:
+          node-version: '20'
+      - name: Install Dependencies
+        run: npm install tronweb solc
+      - name: Deploy Contract
+        run: node deploy.js
+        env:
+          PRIVATE_KEY_NILE: ${{ secrets.PRIVATE_KEY_NILE }}
