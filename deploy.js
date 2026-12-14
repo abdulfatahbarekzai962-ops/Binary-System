@@ -12,13 +12,12 @@ async function main() {
     privateKey: privateKey
   });
 
-  // مسیر ساده و مستقیم نسبت به ریشه پروژه
   const contractPath = './contracts/Binary.sol';
   
   if (!fs.existsSync(contractPath)) {
-    // اگر پیدا نکرد، خطا بده و لیست فایل‌های موجود را چاپ کن
-    console.error("Available files in root:", fs.readdirSync('.'));
-    throw new Error(`File not found at: ${contractPath}. Please check folder name.`);
+    // اگر فایل پیدا نشد، لیست فایل‌های داخل پوشه contracts را چاپ کن
+    console.log("Files in contracts folder:", fs.readdirSync('./contracts'));
+    throw new Error(`File not found at: ${contractPath}.`);
   }
 
   const contractSource = fs.readFileSync(contractPath, 'utf8');
