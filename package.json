@@ -1,0 +1,14 @@
+{
+  "name": "binary-tree-reward-keeper",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Keeper service for BinaryTreeReward on TRON",
+  "main": "keeper.js",
+  "scripts": {
+    "start": "node keeper.js"
+  },
+  "dependencies": {
+    "dotenv": "^16.4.7",
+    "tronweb": "^6.0.4"
+  }
+}
