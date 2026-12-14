@@ -1,8 +1,10 @@
 name: Deploy to Tron Nile
+
 on:
   push:
     branches: [ main ]
   workflow_dispatch:
+
 jobs:
   deploy:
     runs-on: ubuntu-latest
