@@ -12,8 +12,8 @@ async function main() {
     privateKey: privateKey
   });
 
-  // مسیر مستقیم و ساده برای پیدا کردن فایل
-  const contractPath = './contracts/Binary.sol';
+  // مسیر مطلق و دقیق فایل در محیط گیت‌هاب
+  const contractPath = '/home/runner/work/Binary-System/Binary-System/contracts/Binary.sol';
   
   if (!fs.existsSync(contractPath)) {
     throw new Error(`File not found at: ${contractPath}.`);
@@ -33,7 +33,6 @@ async function main() {
     throw new Error("Compilation failed");
   }
 
-  // نام دقیق قرارداد
   const contract = output.contracts['Binary.sol']['BinarySystemDirect'];
   const abi = contract.abi;
   const bytecode = contract.evm.bytecode.object;
