@@ -12,12 +12,11 @@ async function main() {
     privateKey: privateKey
   });
 
-  const contractPath = './contracts/Binary.sol';
+  // مسیر مطلق (Absolute Path) مخصوص محیط گیت‌هاب
+  const contractPath = '/home/runner/work/Binary-System/Binary-System/contracts/Binary.sol';
   
   if (!fs.existsSync(contractPath)) {
-    // اگر فایل پیدا نشد، لیست فایل‌های داخل پوشه contracts را چاپ کن
-    console.log("Files in contracts folder:", fs.readdirSync('./contracts'));
-    throw new Error(`File not found at: ${contractPath}.`);
+    throw new Error(`File not found at: ${contractPath}. Please check the exact path.`);
   }
 
   const contractSource = fs.readFileSync(contractPath, 'utf8');
