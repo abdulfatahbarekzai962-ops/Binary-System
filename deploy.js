@@ -8,7 +8,7 @@ async function main() {
   if (!privateKey) throw new Error("PRIVATE_KEY_NILE is not set");
 
   const tronWeb = new TronWebClass({
-    fullHost: 'https://api.nileex.io',
+    fullHost: 'https://nile.trongrid.io',
     privateKey: privateKey
   });
 
