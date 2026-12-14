@@ -2,7 +2,6 @@ const TronWeb = require('tronweb');
 const { TronWeb: TronWebClass } = TronWeb;
 const fs = require('fs');
 const solc = require('solc');
-const path = require('path');
 
 async function main() {
   const privateKey = process.env.PRIVATE_KEY_NILE;
@@ -13,10 +12,12 @@ async function main() {
     privateKey: privateKey
   });
 
-  // استفاده از __dirname برای پیدا کردن پوشه فعلی در گیت‌هاب
-  const contractPath = path.join(__dirname, 'contracts', 'Binary.sol');
+  // مسیر ساده و مستقیم نسبت به ریشه پروژه
+  const contractPath = './contracts/Binary.sol';
   
   if (!fs.existsSync(contractPath)) {
+    // اگر پیدا نکرد، خطا بده و لیست فایل‌های موجود را چاپ کن
+    console.error("Available files in root:", fs.readdirSync('.'));
     throw new Error(`File not found at: ${contractPath}. Please check folder name.`);
   }
 
