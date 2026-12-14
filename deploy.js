@@ -13,7 +13,7 @@ async function main() {
   });
 
   // مسیر مطلق (Absolute Path) مخصوص محیط گیت‌هاب
-  const contractPath = '/home/runner/work/Binary-System/Binary-System/contracts/binary.sol';
+  const contractPath = '/home/runner/work/Binary-System/Binary-System/contracts/Binary.sol';
   
   if (!fs.existsSync(contractPath)) {
     throw new Error(`File not found at: ${contractPath}. Please check the exact path.`);
