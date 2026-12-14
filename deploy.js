@@ -2,7 +2,6 @@ const TronWeb = require('tronweb');
 const { TronWeb: TronWebClass } = TronWeb;
 const fs = require('fs');
 const solc = require('solc');
-const path = require('path');
 
 async function main() {
   const privateKey = process.env.PRIVATE_KEY_NILE;
@@ -13,7 +12,8 @@ async function main() {
     privateKey: privateKey
   });
 
-  const contractPath = path.join(process.cwd(), 'contracts', 'Binary.sol');
+  // مسیر مستقیم و ساده برای پیدا کردن فایل
+  const contractPath = './contracts/Binary.sol';
   
   if (!fs.existsSync(contractPath)) {
     throw new Error(`File not found at: ${contractPath}.`);
@@ -33,6 +33,7 @@ async function main() {
     throw new Error("Compilation failed");
   }
 
+  // نام دقیق قرارداد
   const contract = output.contracts['Binary.sol']['BinarySystemDirect'];
   const abi = contract.abi;
   const bytecode = contract.evm.bytecode.object;
