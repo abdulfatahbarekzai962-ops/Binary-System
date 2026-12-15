@@ -68,7 +68,6 @@ contract BinaryTreeReward {
         uint256 totalRewardPaid;
 
         uint8 nextRewardLevel;
-
         bool isLeft;
         bool registered;
     }
@@ -123,7 +122,6 @@ contract BinaryTreeReward {
         );
 
         lockState = 2;
-
         _;
 
         lockState = 1;
@@ -135,6 +133,11 @@ contract BinaryTreeReward {
         require(
             tokenAddress != address(0),
             "invalid token"
+        );
+
+        require(
+            tokenAddress.code.length > 0,
+            "token is not a contract"
         );
 
         usdt = IERC20Minimal(tokenAddress);
