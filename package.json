@@ -1,16 +1,19 @@
 {
-  "name": "binary-tree-reward-monitor",
+  "name": "binary-tree-reward",
   "version": "1.0.0",
   "private": true,
-  "description": "BinaryTreeReward deployment and monitoring service on TRON",
+  "description": "BinaryTreeReward development project for TRON",
   "main": "keeper.js",
   "scripts": {
     "start": "node keeper.js",
-    "deploy": "node deploy.js"
+    "compile": "tronbox compile",
+    "deploy": "tronbox migrate --network nile"
   },
   "dependencies": {
     "dotenv": "^16.4.7",
-    "tronweb": "^6.0.4",
-    "solc": "^0.8.30"
+    "tronweb": "^6.0.4"
+  },
+  "devDependencies": {
+    "tronbox": "4.11.0"
   }
 }
