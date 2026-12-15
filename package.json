@@ -1,8 +1,8 @@
 {
-  "name": "binary-tree-reward-keeper",
+  "name": "binary-tree-reward-monitor",
   "version": "1.0.0",
   "private": true,
-  "description": "BinaryTreeReward deployment and keeper service on TRON",
+  "description": "BinaryTreeReward deployment and monitoring service on TRON",
   "main": "keeper.js",
   "scripts": {
     "start": "node keeper.js",
