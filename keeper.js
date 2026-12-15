@@ -1,4 +1,3 @@
-
 /*
  * BinaryTreeReward Keeper
  * TRON Nile Testnet
@@ -7,17 +6,27 @@
  * npm install tronweb dotenv
  *
  * IMPORTANT:
- * Never upload .env or your private key to GitHub.
+ * Never upload .env or private keys to GitHub.
  */
 
 require("dotenv").config();
 
 const { TronWeb } = require("tronweb");
 
+// ==================================
+// Configuration
+// ==================================
+
 const NETWORK = process.env.TRON_NETWORK;
-const PRIVATE_KEY = process.env.TRON_PRIVATE_KEY;
+const PRIVATE_KEY = process.env.TRON_PRIVATE_KEY_KEEPER;
 const CONTRACT_ADDRESS = process.env.CONTRACT_ADDRESS;
 const API_KEY = process.env.TRON_API_KEY || "";
+
+const FULL_HOST = "https://nile.trongrid.io";
+
+// ==================================
+// Safety Checks
+// ==================================
 
 if (NETWORK !== "nile") {
     throw new Error(
@@ -25,14 +34,24 @@ if (NETWORK !== "nile") {
     );
 }
 
-if (!PRIVATE_KEY || !CONTRACT_ADDRESS) {
+if (!PRIVATE_KEY) {
     throw new Error(
-        "Configure TRON_PRIVATE_KEY and CONTRACT_ADDRESS in .env"
+        "TRON_PRIVATE_KEY_KEEPER is missing in .env"
     );
 }
 
+if (!CONTRACT_ADDRESS) {
+    throw new Error(
+        "CONTRACT_ADDRESS is missing in .env"
+    );
+}
+
+// ==================================
+// Initialize TronWeb
+// ==================================
+
 const tronWeb = new TronWeb({
-    fullHost: "https://nile.trongrid.io",
+    fullHost: FULL_HOST,
     privateKey: PRIVATE_KEY,
     headers: API_KEY
         ? { "TRON-PRO-API-KEY": API_KEY }
@@ -46,10 +65,14 @@ if (!tronWeb.isAddress(CONTRACT_ADDRESS)) {
 const KEEPER_ADDRESS = tronWeb.defaultAddress.base58;
 
 if (!KEEPER_ADDRESS) {
-    throw new Error("Could not determine keeper wallet address.");
+    throw new Error(
+        "Could not determine keeper wallet address."
+    );
 }
 
-// Transaction settings
+// ==================================
+// Transaction Settings
+// ==================================
 
 const FEE_LIMIT = 100_000_000;
 const BATCH_SIZE = 20;
@@ -60,7 +83,9 @@ const MAX_CONFIRMATION_ATTEMPTS = 30;
 
 const MIN_TRX_WARNING = 50;
 
-// Contract ABI for the new two-queue contract
+// ==================================
+// Contract ABI
+// ==================================
 
 const ABI = [
     {
@@ -150,15 +175,18 @@ const ABI = [
     }
 ];
 
+// ==================================
 // Utilities
+// ==================================
 
-const sleep = (ms) =>
+const sleep = ms =>
     new Promise(resolve => setTimeout(resolve, ms));
 
 function formatUSDT(value) {
     const amount = BigInt(value);
 
     const whole = amount / 1_000_000n;
+
     const decimal = (amount % 1_000_000n)
         .toString()
         .padStart(6, "0");
@@ -170,18 +198,22 @@ function formatTRX(value) {
     return (Number(value) / 1_000_000).toFixed(2);
 }
 
-// Wait for transaction confirmation
+// ==================================
+// Transaction Confirmation
+// ==================================
 
 async function sendAndConfirm(transactionPromise, label) {
     console.log(label);
 
     const txid = await transactionPromise;
 
-    console.log("Transaction ID:", txid);
-
     if (!txid) {
-        throw new Error("Transaction ID was not returned.");
+        throw new Error(
+            "Transaction ID was not returned."
+        );
     }
+
+    console.log("Transaction ID:", txid);
 
     for (
         let attempt = 1;
@@ -205,14 +237,17 @@ async function sendAndConfirm(transactionPromise, label) {
                     );
                 }
 
-                console.log("Transaction confirmed:", txid);
+                console.log(
+                    "Transaction confirmed:",
+                    txid
+                );
 
                 return txid;
             }
         } catch (error) {
             if (
                 error.message &&
-                error.message.includes("Transaction failed:")
+                error.message.startsWith("Transaction failed:")
             ) {
                 throw error;
             }
@@ -220,11 +255,13 @@ async function sendAndConfirm(transactionPromise, label) {
     }
 
     throw new Error(
-        `Confirmation not received for transaction ${txid}. Check the transaction on TRON Nile before taking further action.`
+        `Confirmation not received for ${txid}. Check TRON Nile before retrying.`
     );
 }
 
+// ==================================
 // Main Keeper
+// ==================================
 
 async function main() {
     const contract = await tronWeb.contract(
@@ -269,33 +306,25 @@ async function main() {
 
             const currentPending = BigInt(
                 (
-                    await contract
-                        .currentPendingRewards()
-                        .call()
+                    await contract.currentPendingRewards().call()
                 ).toString()
             );
 
             const nextPending = BigInt(
                 (
-                    await contract
-                        .nextPendingRewards()
-                        .call()
+                    await contract.nextPendingRewards().call()
                 ).toString()
             );
 
             const totalPending = BigInt(
                 (
-                    await contract
-                        .totalPendingRewards()
-                        .call()
+                    await contract.totalPendingRewards().call()
                 ).toString()
             );
 
             const contractBalance = BigInt(
                 (
-                    await contract
-                        .getContractBalance()
-                        .call()
+                    await contract.getContractBalance().call()
                 ).toString()
             );
 
