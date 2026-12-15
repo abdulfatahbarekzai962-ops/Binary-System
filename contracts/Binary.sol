@@ -1,4 +1,3 @@
-
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.20;
 
@@ -15,7 +14,8 @@ pragma solidity ^0.8.20;
  *
  * Features:
  * - Binary tree structure
- * - Automatic reward calculation
+ * - Balanced left/right reward calculation
+ * - Each reward level paid only once
  * - Two independent reward queues
  * - Registration remains open during settlement
  * - Proportional reward settlement
@@ -51,6 +51,7 @@ contract BinaryTreeReward {
 
         uint256 leftCount;
         uint256 rightCount;
+
         uint256 registerTime;
         uint256 pendingReward;
 
@@ -67,12 +68,7 @@ contract BinaryTreeReward {
     uint256 public totalRewardsPaid;
     uint256 public totalPendingRewards;
 
-    /*
-     * Queue A and Queue B
-     *
-     * One queue is used for the active settlement.
-     * The other queue receives new rewards and unpaid balances.
-     */
+    // Two independent reward queues.
 
     bool private currentQueueIsA = true;
 
@@ -96,9 +92,7 @@ contract BinaryTreeReward {
     uint256 public currentPendingRewards;
     uint256 public nextPendingRewards;
 
-    /*
-     * Settlement information
-     */
+    // Settlement information.
 
     bool public settlementActive;
 
@@ -108,9 +102,7 @@ contract BinaryTreeReward {
 
     uint256 private lockState = 1;
 
-    /*
-     * Events
-     */
+    // Events.
 
     event MemberRegistered(
         address indexed member,
@@ -151,9 +143,7 @@ contract BinaryTreeReward {
         address indexed newOwner
     );
 
-    /*
-     * Modifiers
-     */
+    // Modifiers.
 
     modifier onlyOwner() {
         require(msg.sender == owner, "only owner");
@@ -164,15 +154,11 @@ contract BinaryTreeReward {
         require(lockState == 1, "reentrant call");
 
         lockState = 2;
-
         _;
-
         lockState = 1;
     }
 
-    /*
-     * Constructor
-     */
+    // Constructor.
 
     constructor(address tokenAddress) {
         require(tokenAddress != address(0), "invalid token");
@@ -191,9 +177,7 @@ contract BinaryTreeReward {
         totalMembers = 1;
     }
 
-    /*
-     * Safe token transfers
-     */
+    // Safe token transfers.
 
     function _safeTransfer(
         address to,
@@ -249,9 +233,7 @@ contract BinaryTreeReward {
         );
     }
 
-    /*
-     * Queue helpers
-     */
+    // Queue helpers.
 
     function _enqueueA(address member) internal {
         if (queuedA[member]) {
@@ -400,11 +382,7 @@ contract BinaryTreeReward {
         }
     }
 
-    /*
-     * Registration
-     *
-     * Registration is allowed even during settlement.
-     */
+    // Registration.
 
     function register(
         address parent,
@@ -494,9 +472,7 @@ contract BinaryTreeReward {
         _updateAncestors(parent, msg.sender);
     }
 
-    /*
-     * Update ancestors
-     */
+    // Balanced ancestor calculation.
 
     function _updateAncestors(
         address parent,
@@ -523,18 +499,27 @@ contract BinaryTreeReward {
                 revert("broken parent-child link");
             }
 
-            uint256 descendants =
-                m.leftCount + m.rightCount;
+            // Only the balanced portion counts.
+            uint256 balancedCount =
+                m.leftCount < m.rightCount
+                    ? m.leftCount
+                    : m.rightCount;
 
+            // Each reward level is accrued only once.
             while (
                 m.nextRewardLevel <= MAX_REWARD_LEVEL
             ) {
                 uint8 level = m.nextRewardLevel;
 
-                uint256 threshold =
-                    (2 ** (uint256(level) + 1)) - 2;
+                // Level 1 = 1 left + 1 right
+                // Level 2 = 3 left + 3 right
+                // Level 3 = 7 left + 7 right
+                // Level 4 = 15 left + 15 right
 
-                if (descendants < threshold) {
+                uint256 threshold =
+                    (2 ** uint256(level)) - 1;
+
+                if (balancedCount < threshold) {
                     break;
                 }
 
@@ -559,9 +544,7 @@ contract BinaryTreeReward {
         }
     }
 
-    /*
-     * Accrue rewards
-     */
+    // Accrue rewards.
 
     function _accrueReward(
         address member,
@@ -585,9 +568,7 @@ contract BinaryTreeReward {
         );
     }
 
-    /*
-     * Start settlement
-     */
+    // Start settlement.
 
     function startSettlement()
         external
@@ -645,9 +626,7 @@ contract BinaryTreeReward {
         );
     }
 
-    /*
-     * Process settlement
-     */
+    // Process settlement.
 
     function processSettlement(
         uint256 batchSize
@@ -712,11 +691,9 @@ contract BinaryTreeReward {
                 );
             }
 
-            /*
-             * Unpaid balance goes to next queue.
-             * New rewards for this member may already
-             * exist in that queue.
-             */
+            // Unpaid balance goes to next queue.
+            // New rewards for this member may already
+            // exist in that queue.
 
             if (remainingReward > 0) {
                 _addNextReward(
@@ -726,19 +703,13 @@ contract BinaryTreeReward {
             }
         }
 
-        /*
-         * Finish this settlement and switch queues.
-         */
+        // Finish settlement and switch queues.
 
         if (settlementRemaining == 0) {
             settlementActive = false;
 
             settlementNumerator = 0;
             settlementDenominator = 0;
-
-            /*
-             * The next queue becomes the current queue.
-             */
 
             currentQueueIsA = !currentQueueIsA;
 
@@ -758,9 +729,7 @@ contract BinaryTreeReward {
         }
     }
 
-    /*
-     * Ownership
-     */
+    // Ownership.
 
     function transferOwnership(
         address newOwner
@@ -780,9 +749,7 @@ contract BinaryTreeReward {
         );
     }
 
-    /*
-     * Member information
-     */
+    // Member information.
 
     function getMemberInfo(
         address member
@@ -820,9 +787,7 @@ contract BinaryTreeReward {
         );
     }
 
-    /*
-     * Queue information
-     */
+    // Queue information.
 
     function queueHead()
         public
@@ -910,9 +875,7 @@ contract BinaryTreeReward {
         );
     }
 
-    /*
-     * Settlement information
-     */
+    // Settlement information.
 
     function getSettlementStatus()
         external
@@ -948,9 +911,7 @@ contract BinaryTreeReward {
         );
     }
 
-    /*
-     * General information
-     */
+    // General information.
 
     function getRoot()
         external
