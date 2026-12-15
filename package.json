@@ -14,6 +14,6 @@
     "tronweb": "^6.0.4"
   },
   "devDependencies": {
-    "tronbox": "4.11.0"
+    "tronbox": "^4.12.0"
   }
 }
