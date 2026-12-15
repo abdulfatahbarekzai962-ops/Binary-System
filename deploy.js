@@ -3,7 +3,7 @@
  * BinaryTreeReward Deployment
  * TRON Nile Testnet
  *
- * IMPORTANT:
+ * Development only.
  * Never upload private keys to GitHub.
  */
 
@@ -24,6 +24,7 @@ const TOKEN_ADDRESS = process.env.USDT_TOKEN_ADDRESS_NILE;
 const API_KEY = process.env.TRON_API_KEY || "";
 
 const FULL_HOST = "https://nile.trongrid.io";
+
 const FEE_LIMIT = 1_000_000_000;
 
 // ==================================
@@ -38,13 +39,13 @@ if (NETWORK !== "nile") {
 
 if (!PRIVATE_KEY) {
     throw new Error(
-        "TRON_DEPLOYER_PRIVATE_KEY is missing."
+        "TRON_DEPLOYER_PRIVATE_KEY is missing in .env"
     );
 }
 
 if (!TOKEN_ADDRESS) {
     throw new Error(
-        "USDT_TOKEN_ADDRESS_NILE is missing."
+        "USDT_TOKEN_ADDRESS_NILE is missing in .env"
     );
 }
 
@@ -61,11 +62,13 @@ const tronWeb = new TronWeb({
 });
 
 if (!tronWeb.isAddress(TOKEN_ADDRESS)) {
-    throw new Error("Invalid Nile token address.");
+    throw new Error(
+        "Invalid Nile token address."
+    );
 }
 
 // ==================================
-// Compile and Deploy
+// Main Deployment
 // ==================================
 
 async function main() {
@@ -73,6 +76,7 @@ async function main() {
     console.log("--------------------------------");
     console.log("BinaryTreeReward Deployment");
     console.log("Network: TRON Nile Testnet");
+    console.log("Solidity compiler:", solc.version());
     console.log("--------------------------------");
 
     // Check deployer wallet
@@ -88,6 +92,21 @@ async function main() {
 
     console.log("Deployer:", deployerAddress);
     console.log("Token:", TOKEN_ADDRESS);
+
+    const trxBalance =
+        await tronWeb.trx.getBalance(deployerAddress);
+
+    console.log(
+        "Deployer TRX balance:",
+        (Number(trxBalance) / 1_000_000).toFixed(3),
+        "TRX"
+    );
+
+    if (trxBalance <= 0) {
+        throw new Error(
+            "Deployer wallet has no TRX for deployment."
+        );
+    }
 
     // Read Solidity source
 
@@ -107,6 +126,12 @@ async function main() {
         contractPath,
         "utf8"
     );
+
+    if (!contractSource.trim()) {
+        throw new Error(
+            "Binary.sol is empty."
+        );
+    }
 
     // Solidity compiler input
 
@@ -138,7 +163,8 @@ async function main() {
 
     // Compile Solidity
 
-    console.log("Preparing Solidity compilation...");
+    console.log("--------------------------------");
+    console.log("Compiling Solidity contract...");
 
     const compiled = solc.compile(
         JSON.stringify(input)
@@ -148,13 +174,13 @@ async function main() {
 
     if (output.errors) {
 
-        const errors = output.errors.filter(
-            item => item.severity === "error"
-        );
-
         for (const item of output.errors) {
             console.log(item.formattedMessage);
         }
+
+        const errors = output.errors.filter(
+            item => item.severity === "error"
+        );
 
         if (errors.length > 0) {
             throw new Error(
@@ -179,18 +205,26 @@ async function main() {
     const BYTECODE =
         artifact.evm.bytecode.object;
 
-    if (!BYTECODE) {
+    if (!BYTECODE || BYTECODE.length === 0) {
         throw new Error(
             "Contract bytecode is empty."
         );
     }
 
+    console.log("Compilation completed.");
+    console.log(
+        "Bytecode size:",
+        (BYTECODE.length / 2).toFixed(0),
+        "bytes"
+    );
+
     // ==================================
-    // Deploy Contract
+    // Deployment
     // ==================================
 
-    console.log("Contract compilation completed.");
+    console.log("--------------------------------");
     console.log("Preparing deployment...");
+    console.log("Do not close Termux during deployment.");
 
     const deployedContract = await tronWeb.contract().new({
         abi: ABI,
@@ -207,9 +241,12 @@ async function main() {
     const contractAddress =
         deployedContract.address;
 
-    if (!contractAddress) {
+    if (
+        !contractAddress ||
+        !tronWeb.isAddress(contractAddress)
+    ) {
         throw new Error(
-            "Deployment failed: contract address not returned."
+            "Deployment failed: invalid contract address."
         );
     }
 
@@ -221,7 +258,11 @@ async function main() {
     console.log("--------------------------------");
 
     console.log(
-        "Save this contract address in your .env file."
+        "Save this address as CONTRACT_ADDRESS in .env."
+    );
+
+    console.log(
+        "Verify the deployment on TRON Nile explorer before using the contract."
     );
 }
 
@@ -233,7 +274,7 @@ main().catch(error => {
 
     console.error("--------------------------------");
     console.error("Deployment Error:");
-    console.error(error.message);
+    console.error(error.message || error);
     console.error("--------------------------------");
 
     process.exitCode = 1;
