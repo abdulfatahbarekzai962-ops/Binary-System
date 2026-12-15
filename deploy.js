@@ -14,18 +14,21 @@ const path = require("path");
 const { TronWeb } = require("tronweb");
 const solc = require("solc");
 
-// Network configuration
+// ==================================
+// Network Configuration
+// ==================================
 
 const NETWORK = process.env.TRON_NETWORK;
-const PRIVATE_KEY = process.env.TRON_PRIVATE_KEY;
+const PRIVATE_KEY = process.env.TRON_DEPLOYER_PRIVATE_KEY;
 const TOKEN_ADDRESS = process.env.USDT_TOKEN_ADDRESS_NILE;
 const API_KEY = process.env.TRON_API_KEY || "";
 
 const FULL_HOST = "https://nile.trongrid.io";
-
 const FEE_LIMIT = 1_000_000_000;
 
-// Safety checks
+// ==================================
+// Safety Checks
+// ==================================
 
 if (NETWORK !== "nile") {
     throw new Error(
@@ -35,7 +38,7 @@ if (NETWORK !== "nile") {
 
 if (!PRIVATE_KEY) {
     throw new Error(
-        "TRON_PRIVATE_KEY is missing."
+        "TRON_DEPLOYER_PRIVATE_KEY is missing."
     );
 }
 
@@ -45,7 +48,9 @@ if (!TOKEN_ADDRESS) {
     );
 }
 
+// ==================================
 // Initialize TronWeb
+// ==================================
 
 const tronWeb = new TronWeb({
     fullHost: FULL_HOST,
@@ -59,9 +64,12 @@ if (!tronWeb.isAddress(TOKEN_ADDRESS)) {
     throw new Error("Invalid Nile token address.");
 }
 
-// Compile and deploy
+// ==================================
+// Compile and Deploy
+// ==================================
 
 async function main() {
+
     console.log("--------------------------------");
     console.log("BinaryTreeReward Deployment");
     console.log("Network: TRON Nile Testnet");
@@ -128,96 +136,105 @@ async function main() {
         }
     };
 
-    console.log("Compiling Solidity contract...");
+    // Compile Solidity
 
-    const output = JSON.parse(
-        solc.compile(JSON.stringify(input))
+    console.log("Preparing Solidity compilation...");
+
+    const compiled = solc.compile(
+        JSON.stringify(input)
     );
 
-    // Display compiler messages
+    const output = JSON.parse(compiled);
 
     if (output.errors) {
-        for (const error of output.errors) {
-            console.log(error.formattedMessage);
-        }
 
-        const hasErrors = output.errors.some(
-            error => error.severity === "error"
+        const errors = output.errors.filter(
+            item => item.severity === "error"
         );
 
-        if (hasErrors) {
+        for (const item of output.errors) {
+            console.log(item.formattedMessage);
+        }
+
+        if (errors.length > 0) {
             throw new Error(
                 "Solidity compilation failed."
             );
         }
     }
 
-    // Correct contract name
+    // Get contract artifact
 
-    const compiled =
+    const artifact =
         output.contracts?.["Binary.sol"]?.["BinaryTreeReward"];
 
-    if (!compiled) {
+    if (!artifact) {
         throw new Error(
-            "BinaryTreeReward contract not found in compiler output."
+            "BinaryTreeReward contract not found."
         );
     }
 
-    const abi = compiled.abi;
-    const bytecode = compiled.evm.bytecode.object;
+    const ABI = artifact.abi;
 
-    if (!bytecode) {
+    const BYTECODE =
+        artifact.evm.bytecode.object;
+
+    if (!BYTECODE) {
         throw new Error(
             "Contract bytecode is empty."
         );
     }
 
-    console.log("Compilation successful.");
-    console.log("Deploying BinaryTreeReward...");
+    // ==================================
+    // Deploy Contract
+    // ==================================
 
-    // Deploy contract
-    // Constructor requires the TRC20 token address.
+    console.log("Contract compilation completed.");
+    console.log("Preparing deployment...");
 
-    const contractInstance = await tronWeb
-        .contract()
-        .new({
-            abi: abi,
-            bytecode: bytecode,
-            feeLimit: FEE_LIMIT,
-            callValue: 0,
-            parameters: [
-                TOKEN_ADDRESS
-            ]
-        });
+    const deployedContract = await tronWeb.contract().new({
+        abi: ABI,
+        bytecode: BYTECODE,
+        feeLimit: FEE_LIMIT,
+        callValue: 0,
+        parameters: [TOKEN_ADDRESS]
+    });
 
-    if (!contractInstance.address) {
+    // ==================================
+    // Deployment Result
+    // ==================================
+
+    const contractAddress =
+        deployedContract.address;
+
+    if (!contractAddress) {
         throw new Error(
-            "Deployment address was not returned."
+            "Deployment failed: contract address not returned."
         );
     }
-
-    const deployedAddress =
-        tronWeb.address.fromHex(
-            contractInstance.address
-        );
 
     console.log("--------------------------------");
     console.log("Deployment completed.");
     console.log("Network: TRON Nile Testnet");
-    console.log("Contract: BinaryTreeReward");
-    console.log("Address:", deployedAddress);
+    console.log("Contract:", contractAddress);
+    console.log("Deployer:", deployerAddress);
     console.log("--------------------------------");
 
     console.log(
-        "Save this address for keeper configuration."
+        "Save this contract address in your .env file."
     );
 }
 
+// ==================================
+// Error Handling
+// ==================================
+
 main().catch(error => {
+
     console.error("--------------------------------");
-    console.error("Deployment failed:");
-    console.error(error.message || error);
+    console.error("Deployment Error:");
+    console.error(error.message);
     console.error("--------------------------------");
 
-    process.exit(1);
+    process.exitCode = 1;
 });
