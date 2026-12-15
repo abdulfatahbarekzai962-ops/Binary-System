@@ -1,158 +1,110 @@
-Binary-System
+# BinaryTreeReward
 
-A binary referral reward system built on the TRON blockchain using Solidity and USDT TRC20.
+Smart contract project for the TRON Nile Testnet.
 
-Project Structure
+## Project Structure
 
+```text
 Binary-System/
-│
 ├── contracts/
 │   └── Binary.sol
-│
 ├── deploy.js
 ├── keeper.js
 ├── package.json
 ├── .env.example
-├── .gitignore
-└── README.md
+└── .gitignore
+```
 
-Smart Contract Information
+## Current Configuration
 
-- Contract Name: "BinaryTreeReward"
-- Blockchain: TRON
-- Development Network: Nile Testnet
-- Token: TRC20 (6 decimals)
-- Registration Fee: 10 USDT
-- Owner Share: 4 USDT
-- Reward Reserve: 6 USDT
-- Maximum Members: 50,000
-- Maximum Tree Depth: 64
+- Network: TRON Nile Testnet
+- Token: TRC20 with 6 decimals
+- Registration fee: 10 USDT
+- Owner share: 4 USDT
+- Reward reserve: 6 USDT per registration
+- Maximum members: 50,000
+- Maximum tree depth: 64
+- Maximum reward levels: 14
 
-Binary Tree Structure
+## Reward Rules
 
-Each member has:
+Each member can receive each reward level only once.
 
-- One direct parent
-- One left position
-- One right position
+| Level | Members required on each side | Reward |
+|---:|---:|---:|
+| 1 | 1 | 4 USDT |
+| 2 | 3 | 8 USDT |
+| 3 | 7 | 16 USDT |
+| 4 | 15 | 32 USDT |
+| 5 | 31 | 64 USDT |
+| 6 | 63 | 128 USDT |
+| 7 | 127 | 256 USDT |
+| 8 | 255 | 512 USDT |
+| 9 | 511 | 1,024 USDT |
+| 10 | 1,023 | 2,048 USDT |
+| 11 | 2,047 | 4,096 USDT |
+| 12 | 4,095 | 8,192 USDT |
+| 13 | 8,191 | 16,384 USDT |
+| 14 | 16,383 | 32,768 USDT |
 
-The contract tracks descendants on both sides of the binary tree.
+## Registration
 
-Reward Levels
+A member registers under a parent and selects an available left or right position.
 
-Level| Required Members| Reward
-1| 2| 4 USDT
-2| 6| 8 USDT
-3| 14| 16 USDT
-4| 30| 32 USDT
-5| 62| 64 USDT
-6| 126| 128 USDT
-7| 254| 256 USDT
-8| 510| 512 USDT
-9| 1,022| 1,024 USDT
-10| 2,046| 2,048 USDT
-11| 4,094| 4,096 USDT
-12| 8,190| 8,192 USDT
-13| 16,382| 16,384 USDT
-14| 32,766| 32,768 USDT
+The contract collects 10 USDT:
+- 4 USDT is transferred to the owner.
+- 6 USDT remains in the contract as the reward reserve.
 
-Each reward level can be paid only once per member.
+## Automatic Rewards
 
-Rewards are subject to available contract funds. They are not guaranteed profits.
+When a member completes a reward level, the contract attempts to transfer the reward directly to that member's wallet.
 
-Automatic Keeper System
+There is no member withdrawal function and no keeper-based reward settlement.
 
-The Keeper is an external JavaScript service responsible for automatic settlement.
+If the contract does not have enough USDT for a triggered reward, the registration transaction reverts. This means the registration and its related transfers are cancelled.
 
-Its responsibilities:
+## Environment Variables
 
-- Monitor pending rewards.
-- Start reward settlement.
-- Process payments in batches of up to 20 recipients.
-- Continue processing until the settlement is completed.
+Copy `.env.example` to `.env` and enter the required values locally.
 
-The Keeper wallet requires TRX to pay network transaction fees.
-
-Two-Queue Settlement System
-
-The contract is designed to use two separate reward queues:
-
-1. Current Queue: Rewards included in the active settlement.
-2. Next Queue: New rewards generated while settlement is running.
-
-New registrations remain enabled during settlement.
-
-The settlement ratio is determined when a settlement starts. Unpaid reward balances are intended to carry forward to a later settlement.
-
-The exact accounting and payment behavior must be verified through testing before deployment.
-
-Environment Variables
-
-Create a private ".env" file using ".env.example" as a template.
+Never commit `.env` or expose private keys.
 
 Required variables:
 
-TRON_NETWORK=nile
+- `TRON_NETWORK`
+- `TRON_DEPLOYER_PRIVATE_KEY`
+- `USDT_TOKEN_ADDRESS_NILE`
+- `CONTRACT_ADDRESS`
+- `TRON_API_KEY`
 
-TRON_DEPLOYER_PRIVATE_KEY=YOUR_DEPLOYER_PRIVATE_KEY
+The deployer private key is required for deployment. The monitoring script does not need a private key.
 
-TRON_PRIVATE_KEY_KEEPER=YOUR_KEEPER_PRIVATE_KEY
+## Installation
 
-USDT_TOKEN_ADDRESS_NILE=YOUR_NILE_TEST_TOKEN_ADDRESS
-
-CONTRACT_ADDRESS=YOUR_NILE_CONTRACT_ADDRESS
-
-TRON_API_KEY=YOUR_TRONGRID_API_KEY
-
-Important:
-
-- "TRON_DEPLOYER_PRIVATE_KEY" is used by "deploy.js".
-- "TRON_PRIVATE_KEY_KEEPER" is used by "keeper.js".
-- Never upload ".env" to GitHub.
-- Never share private keys publicly.
-- ".env.example" must contain placeholders, not real private keys.
-
-Installation
-
-Install dependencies:
-
+```bash
 npm install
+```
 
-Deployment
+## Deployment
 
-The deployment command is:
-
+```bash
 npm run deploy
+```
 
-Deployment must only be performed after compilation, testing and review.
+Deployment is currently configured for the Nile Testnet.
 
-Start Keeper
+## Monitoring
 
-The Keeper command is:
-
+```bash
 npm start
+```
 
-The Keeper must run continuously and have sufficient TRX for network fees.
+The monitoring script reads contract information every 30 seconds. It does not send transactions or pay rewards.
 
-Development Status
+## Security Notice
 
-This project is under development.
+This project is a development draft and has not been independently audited.
 
-Before deployment, the following work is required:
+The reward model depends on future registrations and available contract reserves. There is no guarantee that the reserve will always cover every triggered reward.
 
-- Solidity compilation and error checking.
-- Contract logic and accounting review.
-- Two-queue settlement testing.
-- Keeper and contract ABI verification.
-- Testnet registration and payment tests.
-- Security review.
-
-Initial testing must take place on the TRON Nile Testnet.
-
-Security Notice
-
-This software has not been independently audited.
-
-Do not use real funds or deploy to TRON Mainnet until all testing and security reviews are complete.
-
-There is no guarantee that the contract will always have enough funds to pay every pending reward.
+Do not use real funds before thorough testing, mathematical review, and an independent security audit.
