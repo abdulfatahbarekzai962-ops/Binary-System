@@ -1,4 +1,3 @@
-
 /*
  * BinaryTreeReward Deployment
  * TRON Nile Testnet
@@ -24,7 +23,6 @@ const TOKEN_ADDRESS = process.env.USDT_TOKEN_ADDRESS_NILE;
 const API_KEY = process.env.TRON_API_KEY || "";
 
 const FULL_HOST = "https://nile.trongrid.io";
-
 const FEE_LIMIT = 1_000_000_000;
 
 // ==================================
@@ -107,6 +105,26 @@ async function main() {
             "Deployer wallet has no TRX for deployment."
         );
     }
+
+    // Verify token contract on Nile
+
+    console.log("--------------------------------");
+    console.log("Checking token contract...");
+
+    const tokenContract =
+        await tronWeb.trx.getContract(TOKEN_ADDRESS);
+
+    if (
+        !tokenContract ||
+        !tokenContract.bytecode ||
+        tokenContract.bytecode.length === 0
+    ) {
+        throw new Error(
+            "Token contract was not found on Nile."
+        );
+    }
+
+    console.log("Token contract exists on Nile.");
 
     // Read Solidity source
 
@@ -212,6 +230,7 @@ async function main() {
     }
 
     console.log("Compilation completed.");
+
     console.log(
         "Bytecode size:",
         (BYTECODE.length / 2).toFixed(0),
@@ -235,7 +254,7 @@ async function main() {
     });
 
     // ==================================
-    // Deployment Result
+    // Verify Deployment Result
     // ==================================
 
     const contractAddress =
@@ -247,6 +266,19 @@ async function main() {
     ) {
         throw new Error(
             "Deployment failed: invalid contract address."
+        );
+    }
+
+    const deployedInfo =
+        await tronWeb.trx.getContract(contractAddress);
+
+    if (
+        !deployedInfo ||
+        !deployedInfo.bytecode ||
+        deployedInfo.bytecode.length === 0
+    ) {
+        throw new Error(
+            "Deployment could not be verified on Nile."
         );
     }
 
