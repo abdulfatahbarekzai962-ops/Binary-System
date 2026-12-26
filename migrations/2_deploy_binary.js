@@ -1,22 +1,33 @@
 require("dotenv").config();
 
-const BinaryTreeReward = artifacts.require(
-    "BinaryTreeReward"
+const BscBinaryRewardTreeFinal = artifacts.require(
+    "BscBinaryRewardTreeFinal"
 );
 
-module.exports = async function (deployer) {
+module.exports = async function (deployer, network, accounts) {
+    const usdtAddress =
+        process.env.BSC_USDT_ADDRESS ||
+        process.env.USDT_TOKEN_ADDRESS_BSC;
 
-    const tokenAddress =
-        process.env.USDT_TOKEN_ADDRESS_NILE;
+    const rootAddress =
+        process.env.BSC_ROOT_ADDRESS ||
+        accounts[0];
 
-    if (!tokenAddress) {
+    if (!usdtAddress) {
         throw new Error(
-            "USDT_TOKEN_ADDRESS_NILE is missing in .env"
+            "BSC_USDT_ADDRESS (or USDT_TOKEN_ADDRESS_BSC) is missing in .env"
+        );
+    }
+
+    if (!rootAddress) {
+        throw new Error(
+            "BSC_ROOT_ADDRESS is missing and no fallback account is available"
         );
     }
 
     await deployer.deploy(
-        BinaryTreeReward,
-        tokenAddress
+        BscBinaryRewardTreeFinal,
+        usdtAddress,
+        rootAddress
     );
 };
