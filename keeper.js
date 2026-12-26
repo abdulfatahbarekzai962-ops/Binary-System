@@ -1,87 +1,51 @@
+/*
+ * BscBinaryRewardTreeFinal Read-Only Monitor
+ * BNB Smart Chain (BSC)
+ *
+ * Reads contract state every 30 seconds without sending transactions.
+ */
+
 require("dotenv").config();
 
-const { TronWeb } = require("tronweb");
+const { ethers } = require("ethers");
 
 // ==================================
 // Configuration
 // ==================================
 
-const NETWORK = process.env.TRON_NETWORK;
+const NETWORK = process.env.BSC_NETWORK || "bscTestnet";
+const RPC_URL = process.env.BSC_RPC_URL;
 const CONTRACT_ADDRESS = process.env.CONTRACT_ADDRESS;
-const API_KEY = process.env.TRON_API_KEY || "";
 
-const FULL_HOST = "https://nile.trongrid.io";
-
-if (NETWORK !== "nile") {
-    throw new Error("Only TRON Nile is allowed.");
+if (!RPC_URL) {
+    throw new Error("BSC_RPC_URL is missing in .env");
 }
 
 if (!CONTRACT_ADDRESS) {
     throw new Error("CONTRACT_ADDRESS is missing in .env");
 }
 
-// ==================================
-// Initialize TronWeb
-// ==================================
-
-const tronWeb = new TronWeb({
-    fullHost: FULL_HOST,
-    headers: API_KEY
-        ? { "TRON-PRO-API-KEY": API_KEY }
-        : {}
-});
-
-if (!tronWeb.isAddress(CONTRACT_ADDRESS)) {
-    throw new Error("Invalid contract address.");
+if (!ethers.isAddress(CONTRACT_ADDRESS)) {
+    throw new Error("Invalid BSC contract address.");
 }
 
 // ==================================
-// Contract ABI
+// Initialize Provider
+// ==================================
+
+const provider = new ethers.JsonRpcProvider(RPC_URL);
+
+// ==================================
+// Contract ABI (Read-Only Functions)
 // ==================================
 
 const ABI = [
-    {
-        "inputs": [],
-        "name": "getContractBalance",
-        "outputs": [{"type": "uint256", "name": ""}],
-        "stateMutability": "view",
-        "type": "function"
-    },
-    {
-        "inputs": [],
-        "name": "getTotalMembers",
-        "outputs": [{"type": "uint256", "name": ""}],
-        "stateMutability": "view",
-        "type": "function"
-    },
-    {
-        "inputs": [],
-        "name": "getTotalRewardsPaid",
-        "outputs": [{"type": "uint256", "name": ""}],
-        "stateMutability": "view",
-        "type": "function"
-    },
-    {
-        "inputs": [],
-        "name": "getTotalOwnerPaid",
-        "outputs": [{"type": "uint256", "name": ""}],
-        "stateMutability": "view",
-        "type": "function"
-    },
-    {
-        "inputs": [],
-        "name": "getOwner",
-        "outputs": [{"type": "address", "name": ""}],
-        "stateMutability": "view",
-        "type": "function"
-    },
-    {
-        "inputs": [],
-        "name": "getRoot",
-        "outputs": [{"type": "address", "name": ""}],
-        "stateMutability": "view",
-        "type": "function"
-    }
+    "function getContractBalance() external view returns (uint256)",
+    "function getTotalMembers() external view returns (uint256)",
+    "function getTotalRewardsPaid() external view returns (uint256)",
+    "function getTotalOwnerPaid() external view returns (uint256)",
+    "function getOwner() external view returns (address)",
+    "function getRoot() external view returns (address)"
 ];
 
 // ==================================
@@ -89,104 +53,61 @@ const ABI = [
 // ==================================
 
 function formatUSDT(value) {
-    const amount = BigInt(value.toString());
-
-    const whole = amount / 1_000_000n;
-
-    const decimal = (amount % 1_000_000n)
-        .toString()
-        .padStart(6, "0");
-
-    return `${whole}.${decimal}`;
+    return ethers.formatUnits(value, 18);
 }
 
-const sleep = ms =>
-    new Promise(resolve => setTimeout(resolve, ms));
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 // ==================================
-// Monitoring
+// Monitoring Loop
 // ==================================
 
 async function main() {
-
-    const contract = await tronWeb.contract(
-        ABI,
-        CONTRACT_ADDRESS
-    );
+    const contract = new ethers.Contract(CONTRACT_ADDRESS, ABI, provider);
+    const networkInfo = await provider.getNetwork();
 
     console.log("--------------------------------");
-    console.log("BinaryTreeReward Monitor Started");
-    console.log("Network: TRON Nile");
+    console.log("BscBinaryRewardTreeFinal Monitor Started");
+    console.log("Network:", NETWORK, `(Chain ID: ${networkInfo.chainId.toString()})`);
     console.log("Contract:", CONTRACT_ADDRESS);
     console.log("Read-only mode: ON");
     console.log("--------------------------------");
 
     while (true) {
-
         try {
-
-            const balance =
-                await contract.getContractBalance().call();
-
-            const members =
-                await contract.getTotalMembers().call();
-
-            const rewards =
-                await contract.getTotalRewardsPaid().call();
-
-            const ownerPaid =
-                await contract.getTotalOwnerPaid().call();
-
-            const owner =
-                await contract.getOwner().call();
-
-            const root =
-                await contract.getRoot().call();
+            const [
+                balance,
+                members,
+                rewards,
+                ownerPaid,
+                owner,
+                root
+            ] = await Promise.all([
+                contract.getContractBalance(),
+                contract.getTotalMembers(),
+                contract.getTotalRewardsPaid(),
+                contract.getTotalOwnerPaid(),
+                contract.getOwner(),
+                contract.getRoot()
+            ]);
 
             console.log("--------------------------------");
-
-            console.log(
-                "Contract balance:",
-                formatUSDT(balance),
-                "USDT"
-            );
-
-            console.log(
-                "Total members:",
-                members.toString()
-            );
-
-            console.log(
-                "Total rewards paid:",
-                formatUSDT(rewards),
-                "USDT"
-            );
-
-            console.log(
-                "Total owner payments:",
-                formatUSDT(ownerPaid),
-                "USDT"
-            );
-
+            console.log("Contract balance:", formatUSDT(balance), "USDT");
+            console.log("Total members:", members.toString());
+            console.log("Total rewards paid:", formatUSDT(rewards), "USDT");
+            console.log("Total owner payments:", formatUSDT(ownerPaid), "USDT");
             console.log("Owner:", owner);
             console.log("Root:", root);
-
             console.log("--------------------------------");
-
         } catch (error) {
-
-            console.error(
-                "Monitoring error:",
-                error.message || error
-            );
-
+            console.error("Monitoring error:", error.message || error);
         }
 
         await sleep(30000);
     }
 }
 
-main().catch(error => {
+main().catch((error) => {
     console.error("Monitor stopped:", error);
     process.exit(1);
 });
