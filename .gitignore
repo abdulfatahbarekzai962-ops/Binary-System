@@ -1,7 +1,20 @@
+# Environment files
 .env
 .env.*
 !.env.example
+
+# Dependencies & logs
 node_modules/
 npm-debug.log*
-.DS_Store
+yarn-debug.log*
+yarn-error.log*
+
+# Build & compiler artifacts
 build/
+cache/
+artifacts/
+coverage/
+coverage.json
+
+# OS files
+.DS_Store
