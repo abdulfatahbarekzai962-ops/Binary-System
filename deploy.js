@@ -1,68 +1,61 @@
 /*
- * BinaryTreeReward Deployment
- * TRON Nile Testnet
+ * BscBinaryRewardTreeFinal Deployment
+ * BNB Smart Chain (BSC)
  *
- * Development only.
- * Never upload private keys to GitHub.
+ * Development / deployment helper.
+ * Never upload private keys or .env to GitHub.
  */
 
 require("dotenv").config();
 
 const fs = require("fs");
 const path = require("path");
-const { TronWeb } = require("tronweb");
+const { ethers } = require("ethers");
 const solc = require("solc");
 
 // ==================================
-// Network Configuration
+// Environment & Network Configuration
 // ==================================
 
-const NETWORK = process.env.TRON_NETWORK;
-const PRIVATE_KEY = process.env.TRON_DEPLOYER_PRIVATE_KEY;
-const TOKEN_ADDRESS = process.env.USDT_TOKEN_ADDRESS_NILE;
-const API_KEY = process.env.TRON_API_KEY || "";
-
-const FULL_HOST = "https://nile.trongrid.io";
-const FEE_LIMIT = 1_000_000_000;
+const NETWORK = process.env.BSC_NETWORK || "bscTestnet";
+const RPC_URL = process.env.BSC_RPC_URL;
+const PRIVATE_KEY = process.env.BSC_DEPLOYER_PRIVATE_KEY;
+const TOKEN_ADDRESS =
+    process.env.BSC_USDT_ADDRESS || process.env.USDT_TOKEN_ADDRESS_BSC;
+const ROOT_ADDRESS = process.env.BSC_ROOT_ADDRESS;
 
 // ==================================
 // Safety Checks
 // ==================================
 
-if (NETWORK !== "nile") {
-    throw new Error(
-        "Deployment is restricted to TRON Nile Testnet."
-    );
+if (!RPC_URL) {
+    throw new Error("BSC_RPC_URL is missing in .env");
 }
 
 if (!PRIVATE_KEY) {
-    throw new Error(
-        "TRON_DEPLOYER_PRIVATE_KEY is missing in .env"
-    );
+    throw new Error("BSC_DEPLOYER_PRIVATE_KEY is missing in .env");
 }
 
 if (!TOKEN_ADDRESS) {
     throw new Error(
-        "USDT_TOKEN_ADDRESS_NILE is missing in .env"
+        "BSC_USDT_ADDRESS (or USDT_TOKEN_ADDRESS_BSC) is missing in .env"
     );
 }
 
+if (!ethers.isAddress(TOKEN_ADDRESS)) {
+    throw new Error("Invalid BSC USDT token address.");
+}
+
 // ==================================
-// Initialize TronWeb
+// Initialize Provider & Wallet
 // ==================================
 
-const tronWeb = new TronWeb({
-    fullHost: FULL_HOST,
-    privateKey: PRIVATE_KEY,
-    headers: API_KEY
-        ? { "TRON-PRO-API-KEY": API_KEY }
-        : {}
-});
+const provider = new ethers.JsonRpcProvider(RPC_URL);
+const wallet = new ethers.Wallet(PRIVATE_KEY, provider);
+const resolvedRootAddress = ROOT_ADDRESS || wallet.address;
 
-if (!tronWeb.isAddress(TOKEN_ADDRESS)) {
-    throw new Error(
-        "Invalid Nile token address."
-    );
+if (!ethers.isAddress(resolvedRootAddress)) {
+    throw new Error("Invalid BSC_ROOT_ADDRESS.");
 }
 
 // ==================================
@@ -70,64 +63,46 @@ if (!tronWeb.isAddress(TOKEN_ADDRESS)) {
 // ==================================
 
 async function main() {
-
     console.log("--------------------------------");
-    console.log("BinaryTreeReward Deployment");
-    console.log("Network: TRON Nile Testnet");
+    console.log("BscBinaryRewardTreeFinal Deployment");
+    console.log("Network:", NETWORK);
     console.log("Solidity compiler:", solc.version());
     console.log("--------------------------------");
 
-    // Check deployer wallet
+    const networkInfo = await provider.getNetwork();
+    console.log("Chain ID:", networkInfo.chainId.toString());
+    console.log("Deployer:", wallet.address);
+    console.log("Root Address:", resolvedRootAddress);
+    console.log("USDT Token:", TOKEN_ADDRESS);
 
-    const deployerAddress =
-        tronWeb.defaultAddress.base58;
-
-    if (!deployerAddress) {
-        throw new Error(
-            "Could not determine deployer wallet."
-        );
-    }
-
-    console.log("Deployer:", deployerAddress);
-    console.log("Token:", TOKEN_ADDRESS);
-
-    const trxBalance =
-        await tronWeb.trx.getBalance(deployerAddress);
-
+    // Check BNB balance for gas fees
+    const bnbBalanceWei = await provider.getBalance(wallet.address);
     console.log(
-        "Deployer TRX balance:",
-        (Number(trxBalance) / 1_000_000).toFixed(3),
-        "TRX"
+        "Deployer BNB balance:",
+        ethers.formatEther(bnbBalanceWei),
+        "BNB"
     );
 
-    if (trxBalance <= 0) {
+    if (bnbBalanceWei <= 0n) {
         throw new Error(
-            "Deployer wallet has no TRX for deployment."
+            "Deployer wallet has no BNB for gas fees on BSC."
         );
     }
 
-    // Verify token contract on Nile
-
+    // Verify token contract bytecode exists on BSC
     console.log("--------------------------------");
-    console.log("Checking token contract...");
+    console.log("Checking USDT token contract on BSC...");
 
-    const tokenContract =
-        await tronWeb.trx.getContract(TOKEN_ADDRESS);
-
-    if (
-        !tokenContract ||
-        !tokenContract.bytecode ||
-        tokenContract.bytecode.length === 0
-    ) {
+    const tokenCode = await provider.getCode(TOKEN_ADDRESS);
+    if (!tokenCode || tokenCode === "0x") {
         throw new Error(
-            "Token contract was not found on Nile."
+            "Token contract bytecode was not found at TOKEN_ADDRESS."
         );
     }
 
-    console.log("Token contract exists on Nile.");
+    console.log("USDT token contract exists on target network.");
 
     // Read Solidity source
-
     const contractPath = path.join(
         __dirname,
         "contracts",
@@ -135,166 +110,114 @@ async function main() {
     );
 
     if (!fs.existsSync(contractPath)) {
-        throw new Error(
-            `Contract file not found: ${contractPath}`
-        );
+        throw new Error(`Contract file not found: ${contractPath}`);
     }
 
-    const contractSource = fs.readFileSync(
-        contractPath,
-        "utf8"
-    );
-
+    const contractSource = fs.readFileSync(contractPath, "utf8");
     if (!contractSource.trim()) {
-        throw new Error(
-            "Binary.sol is empty."
-        );
+        throw new Error("Binary.sol is empty.");
     }
 
-    // Solidity compiler input
-
+    // Solidity compiler input (keep optimizer settings consistent for BscScan verify)
     const input = {
         language: "Solidity",
-
         sources: {
             "Binary.sol": {
                 content: contractSource
             }
         },
-
         settings: {
             optimizer: {
                 enabled: true,
                 runs: 200
             },
-
             outputSelection: {
                 "*": {
-                    "*": [
-                        "abi",
-                        "evm.bytecode.object"
-                    ]
+                    "*": ["abi", "evm.bytecode.object"]
                 }
             }
         }
     };
 
     // Compile Solidity
-
     console.log("--------------------------------");
     console.log("Compiling Solidity contract...");
 
-    const compiled = solc.compile(
-        JSON.stringify(input)
-    );
-
+    const compiled = solc.compile(JSON.stringify(input));
     const output = JSON.parse(compiled);
 
     if (output.errors) {
-
         for (const item of output.errors) {
             console.log(item.formattedMessage);
         }
 
         const errors = output.errors.filter(
-            item => item.severity === "error"
+            (item) => item.severity === "error"
         );
 
         if (errors.length > 0) {
-            throw new Error(
-                "Solidity compilation failed."
-            );
+            throw new Error("Solidity compilation failed.");
         }
     }
 
-    // Get contract artifact
-
     const artifact =
-        output.contracts?.["Binary.sol"]?.["BinaryTreeReward"];
+        output.contracts?.["Binary.sol"]?.["BscBinaryRewardTreeFinal"];
 
     if (!artifact) {
         throw new Error(
-            "BinaryTreeReward contract not found."
+            "BscBinaryRewardTreeFinal contract not found in Binary.sol."
         );
     }
 
-    const ABI = artifact.abi;
+    const abi = artifact.abi;
+    const bytecode = artifact.evm.bytecode.object;
 
-    const BYTECODE =
-        artifact.evm.bytecode.object;
-
-    if (!BYTECODE || BYTECODE.length === 0) {
-        throw new Error(
-            "Contract bytecode is empty."
-        );
+    if (!bytecode || bytecode.length === 0) {
+        throw new Error("Contract bytecode is empty.");
     }
 
     console.log("Compilation completed.");
-
-    console.log(
-        "Bytecode size:",
-        (BYTECODE.length / 2).toFixed(0),
-        "bytes"
-    );
+    console.log("Bytecode size:", Math.floor(bytecode.length / 2), "bytes");
 
     // ==================================
     // Deployment
     // ==================================
 
     console.log("--------------------------------");
-    console.log("Preparing deployment...");
-    console.log("Do not close Termux during deployment.");
+    console.log("Deploying BscBinaryRewardTreeFinal...");
+    console.log("Do not close terminal/Termux during deployment.");
 
-    const deployedContract = await tronWeb.contract().new({
-        abi: ABI,
-        bytecode: BYTECODE,
-        feeLimit: FEE_LIMIT,
-        callValue: 0,
-        parameters: [TOKEN_ADDRESS]
-    });
+    const factory = new ethers.ContractFactory(abi, bytecode, wallet);
+    const contract = await factory.deploy(TOKEN_ADDRESS, resolvedRootAddress);
 
-    // ==================================
-    // Verify Deployment Result
-    // ==================================
-
-    const contractAddress =
-        deployedContract.address;
-
-    if (
-        !contractAddress ||
-        !tronWeb.isAddress(contractAddress)
-    ) {
-        throw new Error(
-            "Deployment failed: invalid contract address."
-        );
+    const deploymentTx = contract.deploymentTransaction();
+    if (deploymentTx) {
+        console.log("Deployment Tx Hash:", deploymentTx.hash);
     }
 
-    const deployedInfo =
-        await tronWeb.trx.getContract(contractAddress);
+    await contract.waitForDeployment();
+    const contractAddress = await contract.getAddress();
 
-    if (
-        !deployedInfo ||
-        !deployedInfo.bytecode ||
-        deployedInfo.bytecode.length === 0
-    ) {
-        throw new Error(
-            "Deployment could not be verified on Nile."
-        );
+    if (!contractAddress || !ethers.isAddress(contractAddress)) {
+        throw new Error("Deployment failed: invalid contract address.");
+    }
+
+    // Verify deployed contract code on chain
+    const deployedCode = await provider.getCode(contractAddress);
+    if (!deployedCode || deployedCode === "0x") {
+        throw new Error("Deployment could not be verified on BSC.");
     }
 
     console.log("--------------------------------");
     console.log("Deployment completed.");
-    console.log("Network: TRON Nile Testnet");
-    console.log("Contract:", contractAddress);
-    console.log("Deployer:", deployerAddress);
+    console.log("Network:", NETWORK);
+    console.log("Contract Address:", contractAddress);
+    console.log("Deployer:", wallet.address);
+    console.log("Root Address:", resolvedRootAddress);
     console.log("--------------------------------");
-
+    console.log("Save this address as CONTRACT_ADDRESS in .env.");
     console.log(
-        "Save this address as CONTRACT_ADDRESS in .env."
-    );
-
-    console.log(
-        "Verify the deployment on TRON Nile explorer before using the contract."
+        "Open the address on BscScan and verify the contract source code."
     );
 }
 
@@ -302,12 +225,10 @@ async function main() {
 // Error Handling
 // ==================================
 
-main().catch(error => {
-
+main().catch((error) => {
     console.error("--------------------------------");
     console.error("Deployment Error:");
     console.error(error.message || error);
     console.error("--------------------------------");
-
     process.exitCode = 1;
 });
