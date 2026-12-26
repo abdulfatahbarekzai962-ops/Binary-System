@@ -332,6 +332,15 @@ contract BscBinaryRewardTreeFinal {
         return members[member].referrer;
     }
 
+    function getLevelReward(uint8 level) external view returns (uint256) {
+        require(level >= 1 && level <= MAX_REWARD_LEVELS, "invalid level");
+        return levelRewards[level - 1];
+    }
+
+    function getMaxAncestorHops() external pure returns (uint16) {
+        return MAX_ANCESTOR_HOPS;
+    }
+
     function getRoot() external view returns (address) {
         return root;
     }
