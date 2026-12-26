@@ -1,11 +1,8 @@
-
 // SPDX-License-Identifier: MIT
-pragma solidity >=0.4.22 <0.9.0;
+pragma solidity ^0.8.20;
 
 contract Migrations {
-
-    address public owner = msg.sender;
-
+    address public owner;
     uint256 public last_completed_migration;
 
     modifier restricted() {
@@ -16,9 +13,11 @@ contract Migrations {
         _;
     }
 
-    function setCompleted(
-        uint256 completed
-    ) public restricted {
+    constructor() {
+        owner = msg.sender;
+    }
+
+    function setCompleted(uint256 completed) external restricted {
         last_completed_migration = completed;
     }
 }
