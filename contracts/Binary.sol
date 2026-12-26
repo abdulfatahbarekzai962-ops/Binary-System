@@ -7,6 +7,7 @@ interface IERC20 {
     function transfer(address to, uint256 value) external returns (bool);
     function transferFrom(address from, address to, uint256 value) external returns (bool);
     function allowance(address owner, address spender) external view returns (uint256);
+    function decimals() external view returns (uint8);
     function approve(address spender, uint256 value) external returns (bool);
 }
 
@@ -34,18 +35,18 @@ contract BscBinaryRewardTreeFinal {
     uint256 public totalOwnerPaid;
 
     // BSC USDT uses 18 decimals (1e18)
-    uint256 public constant REGISTER_FEE = 100 * 1e18;
-    uint256 public constant OWNER_SHARE = 10 * 1e18;
+    uint256 public constant REGISTER_FEE = 10 * 1e18;
+    uint256 public constant OWNER_SHARE = 3 * 1e18;
     uint8 public constant MAX_REWARD_LEVELS = 5;
     uint16 public constant MAX_ANCESTOR_HOPS = 64;
 
     // Level reward distribution (sum = 90 USDT out of 100 USDT fee)
     uint256[5] public levelRewards = [
-        30 * 1e18, // Level 1
-        20 * 1e18, // Level 2
-        15 * 1e18, // Level 3
-        15 * 1e18, // Level 4
-        10 * 1e18  // Level 5
+        2333333333333333333, // Level 1
+        1555555555555555555, // Level 2
+        1166666666666666666, // Level 3
+        1166666666666666666, // Level 4
+        777777777777777780  // Level 5
     ];
 
     mapping(address => Member) private members;
@@ -70,12 +71,13 @@ contract BscBinaryRewardTreeFinal {
         require(_usdt != address(0), "invalid usdt address");
         require(_root != address(0), "invalid root address");
         require(REGISTER_FEE >= OWNER_SHARE, "invalid fee configuration");
+        require(IERC20(_usdt).decimals() == 18, "USDT must use 18 decimals");
 
         uint256 totalLevelRewards = 0;
         for (uint256 i = 0; i < MAX_REWARD_LEVELS; i++) {
             totalLevelRewards += levelRewards[i];
         }
-        require(OWNER_SHARE + totalLevelRewards <= REGISTER_FEE, "rewards exceed fee");
+        require(OWNER_SHARE + totalLevelRewards == REGISTER_FEE, "fee distribution mismatch");
 
         usdt = IERC20(_usdt);
         owner = msg.sender;

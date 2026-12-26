@@ -1,24 +1,19 @@
-name: Deploy to Tron Nile
+name: BSC Contract Build
 
 on:
   push:
-    branches: [ main ]
+    branches: [main]
+  pull_request:
+    branches: [main]
   workflow_dispatch:
 
 jobs:
-  deploy:
+  compile:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-
       - uses: actions/setup-node@v4
         with:
-          node-version: '20'
-
-      - name: Install Dependencies
-        run: npm install tronweb solc@0.8.30
-
-      - name: Deploy Contract
-        run: node deploy.js
-        env:
-          PRIVATE_KEY_NILE: ${{ secrets.PRIVATE_KEY_NILE }}
+          node-version: "20"
+      - run: npm ci
+      - run: node compile.js
